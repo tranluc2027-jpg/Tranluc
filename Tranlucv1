@@ -1,0 +1,225 @@
+-- Trần Lực V1 (Pink Theme UI + Duck Toggle Button)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+if playerGui:FindFirstChild("TranLucV1Gui") then
+	playerGui.TranLucV1Gui:Destroy()
+end
+
+local Theme = {
+	Bg = Color3.fromRGB(28, 12, 20),
+	Sidebar = Color3.fromRGB(40, 16, 28),
+	Card = Color3.fromRGB(56, 22, 38),
+	Accent = Color3.fromRGB(255, 75, 145),
+	AccentDark = Color3.fromRGB(165, 38, 92),
+	DuckBg = Color3.fromRGB(255, 214, 72),
+	Text = Color3.fromRGB(255, 242, 248),
+	SubText = Color3.fromRGB(218, 170, 192),
+	Border = Color3.fromRGB(150, 48, 92),
+	ToggleOff = Color3.fromRGB(85, 38, 58),
+	ToggleOn = Color3.fromRGB(255, 85, 155),
+}
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TranLucV1Gui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = playerGui
+
+-- Nút icon con vịt bật/tắt menu (kéo thả được)
+local DuckBtn = Instance.new("TextButton")
+DuckBtn.Name = "DuckToggle"
+DuckBtn.Size = UDim2.new(0, 56, 0, 56)
+DuckBtn.Position = UDim2.new(0, 18, 0.5, -28)
+DuckBtn.BackgroundColor3 = Theme.DuckBg
+DuckBtn.Text = "🦆"
+DuckBtn.TextSize = 30
+DuckBtn.Font = Enum.Font.GothamBold
+DuckBtn.Parent = ScreenGui
+Instance.new("UICorner", DuckBtn).CornerRadius = UDim.new(1, 0)
+
+local duckStroke = Instance.new("UIStroke")
+duckStroke.Color = Theme.Accent
+duckStroke.Thickness = 2.5
+duckStroke.Parent = DuckBtn
+
+-- Menu chính
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 680, 0, 400)
+Main.Position = UDim2.new(0.5, -340, 0.5, -200)
+Main.BackgroundColor3 = Theme.Bg
+Main.BorderSizePixel = 0
+Main.Parent = ScreenGui
+Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 12)
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Color = Theme.Border
+mainStroke.Thickness = 1.2
+mainStroke.Parent = Main
+
+local TopBar = Instance.new("Frame")
+TopBar.Size = UDim2.new(1, 0, 0, 46)
+TopBar.BackgroundColor3 = Theme.Sidebar
+TopBar.BorderSizePixel = 0
+TopBar.Parent = Main
+Instance.new("UICorner", TopBar).CornerRadius = UDim.new(0, 12)
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -100, 1, 0)
+Title.Position = UDim2.new(0, 16, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "Trần Lực V1"
+Title.TextColor3 = Theme.Accent
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 18
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TopBar
+
+local function makeDraggable(dragHandle, target)
+	local dragging, dragInput, dragStart, startPos
+	dragHandle.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = target.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	dragHandle.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			target.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+makeDraggable(TopBar, Main)
+makeDraggable(DuckBtn, DuckBtn)
+
+DuckBtn.MouseButton1Click:Connect(function()
+	Main.Visible = not Main.Visible
+	duckStroke.Color = Main.Visible and Theme.Accent or Theme.Text
+end)
+
+local Sidebar = Instance.new("ScrollingFrame")
+Sidebar.Size = UDim2.new(0, 175, 1, -54)
+Sidebar.Position = UDim2.new(0, 8, 0, 50)
+Sidebar.BackgroundColor3 = Theme.Sidebar
+Sidebar.ScrollBarThickness = 3
+Sidebar.Parent = Main
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 8)
+
+local sideLayout = Instance.new("UIListLayout")
+sideLayout.Padding = UDim.new(0, 4)
+sideLayout.Parent = Sidebar
+
+local Content = Instance.new("Frame")
+Content.Size = UDim2.new(1, -195, 1, -54)
+Content.Position = UDim2.new(0, 189, 0, 50)
+Content.BackgroundTransparency = 1
+Content.Parent = Main
+
+local tabNames = {
+	"Tự động cày", "Boss", "Chiến đấu", "Nhiệm vụ",
+	"Sự kiện biển", "Rồng", "Raids", "Trái ác quỷ",
+	"Trials", "người chơi", "ESP", "Cửa hàng"
+}
+
+local pages, tabBtns = {}, {}
+
+local function openTab(name)
+	for k, p in pairs(pages) do p.Visible = (k == name) end
+	for k, b in pairs(tabBtns) do
+		local active = (k == name)
+		b.BackgroundColor3 = active and Theme.AccentDark or Theme.Card
+		b.TextColor3 = active and Theme.Text or Theme.SubText
+	end
+end
+
+for _, name in ipairs(tabNames) do
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, -8, 0, 32)
+	btn.BackgroundColor3 = Theme.Card
+	btn.Text = "  " .. name
+	btn.TextColor3 = Theme.SubText
+	btn.Font = Enum.Font.GothamSemibold
+	btn.TextSize = 13
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.Parent = Sidebar
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	tabBtns[name] = btn
+
+	local page = Instance.new("ScrollingFrame")
+	page.Size = UDim2.new(1, 0, 1, 0)
+	page.BackgroundTransparency = 1
+	page.ScrollBarThickness = 4
+	page.Visible = false
+	page.Parent = Content
+
+	local layout = Instance.new("UIListLayout")
+	layout.Padding = UDim.new(0, 6)
+	layout.Parent = page
+	pages[name] = page
+
+	btn.MouseButton1Click:Connect(function() openTab(name) end)
+end
+
+local function addToggle(tabName, labelText, onToggle)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -6, 0, 40)
+	row.BackgroundColor3 = Theme.Card
+	row.Parent = pages[tabName]
+	Instance.new("UICorner", row).CornerRadius = UDim.new(0, 7)
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -74, 1, 0)
+	lbl.Position = UDim2.new(0, 12, 0, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = labelText
+	lbl.TextColor3 = Theme.Text
+	lbl.Font = Enum.Font.Gotham
+	lbl.TextSize = 13
+	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.Parent = row
+
+	local sw = Instance.new("TextButton")
+	sw.Size = UDim2.new(0, 46, 0, 24)
+	sw.Position = UDim2.new(1, -56, 0.5, -12)
+	sw.BackgroundColor3 = Theme.ToggleOff
+	sw.Text = ""
+	sw.Parent = row
+	Instance.new("UICorner", sw).CornerRadius = UDim.new(1, 0)
+
+	local active = false
+	sw.MouseButton1Click:Connect(function()
+		active = not active
+		TweenService:Create(sw, TweenInfo.new(0.15), {
+			BackgroundColor3 = active and Theme.ToggleOn or Theme.ToggleOff
+		}):Play()
+		if onToggle then task.spawn(onToggle, active) end
+	end)
+end
+
+addToggle("Tự động cày", "Tự động cày cấp", function(v) print("Auto Farm:", v) end)
+addToggle("Tự động cày", "Gom quái (350 studs)", function(v) print("Bring Mob:", v) end)
+addToggle("Boss", "Tự động cày boss", function(v) print("Auto Boss:", v) end)
+addToggle("Boss", "Tự động cày Bones", function(v) print("Auto Bones:", v) end)
+addToggle("Raids", "Tự động mua Chip", function(v) print("Auto Chip:", v) end)
+addToggle("Raids", "Tự động cày Raid", function(v) print("Auto Raid:", v) end)
+addToggle("Trái ác quỷ", "Tự động Roll trái ác quỷ", function(v) print("Auto Roll:", v) end)
+addToggle("ESP", "Hiển thị ESP người chơi", function(v) print("ESP:", v) end)
+
+openTab("Tự động cày")
