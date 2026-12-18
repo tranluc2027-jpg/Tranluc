@@ -1,0 +1,174 @@
+-- ==========================================
+-- ESP ĐỊCH (VIỀN + TÊN + HP BAR + KHOẢNG CÁCH)
+-- ==========================================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+local ESP_Config = {
+	Enabled = false,
+	TeamCheck = true,      -- true: chỉ hiện địch khác đội | false: hiện tất cả
+	MaxDistance = 2000,  -- Khoảng cách tối đa (studs)
+	AccentColor = Color3.fromRGB(255, 75, 145),
+}
+
+local ESP_Objects = {}
+
+local function clearESP(plr)
+	local data = ESP_Objects[plr]
+	if data then
+		if data.Highlight then data.Highlight:Destroy() end
+		if data.Billboard then data.Billboard:Destroy() end
+		ESP_Objects[plr] = nil
+	end
+end
+
+local function isEnemy(plr)
+	if not ESP_Config.TeamCheck then return true end
+	if plr.Team and LocalPlayer.Team then
+		return plr.Team ~= LocalPlayer.Team
+	end
+	return true
+end
+
+local function createESP(plr)
+	if plr == LocalPlayer then return end
+	clearESP(plr)
+
+	local char = plr.Character
+	local head = char and char:FindFirstChild("Head")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not head or not hrp or not hum then return end
+
+	-- Viền Highlight xuyên tường
+	local hl = Instance.new("Highlight")
+	hl.Name = "TLuc_ESP_HL"
+	hl.FillColor = ESP_Config.AccentColor
+	hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+	hl.FillTransparency = 0.7
+	hl.OutlineTransparency = 0
+	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	hl.Adornee = char
+	hl.Parent = char
+
+	-- BillboardGui chứa Tên, Khoảng cách và Thanh máu
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "TLuc_ESP_BB"
+	bb.Size = UDim2.new(0, 160, 0, 48)
+	bb.StudsOffset = Vector3.new(0, 3.2, 0)
+	bb.AlwaysOnTop = true
+	bb.Adornee = head
+	bb.Parent = head
+
+	local infoLabel = Instance.new("TextLabel")
+	infoLabel.Size = UDim2.new(1, 0, 0, 20)
+	infoLabel.Position = UDim2.new(0, 0, 0, 0)
+	infoLabel.BackgroundTransparency = 1
+	infoLabel.TextColor3 = Color3.fromRGB(255, 240, 246)
+	infoLabel.TextStrokeTransparency = 0.2
+	infoLabel.Font = Enum.Font.GothamBold
+	infoLabel.TextSize = 12
+	infoLabel.Text = plr.DisplayName
+	infoLabel.Parent = bb
+
+	local hpLabel = Instance.new("TextLabel")
+	hpLabel.Size = UDim2.new(1, 0, 0, 14)
+	hpLabel.Position = UDim2.new(0, 0, 0, 18)
+	hpLabel.BackgroundTransparency = 1
+	hpLabel.TextColor3 = Color3.fromRGB(255, 195, 215)
+	hpLabel.TextStrokeTransparency = 0.3
+	hpLabel.Font = Enum.Font.GothamSemibold
+	hpLabel.TextSize = 11
+	hpLabel.Text = "HP: 0/0"
+	hpLabel.Parent = bb
+
+	local barBg = Instance.new("Frame")
+	barBg.Size = UDim2.new(0.86, 0, 0, 6)
+	barBg.Position = UDim2.new(0.07, 0, 0, 35)
+	barBg.BackgroundColor3 = Color3.fromRGB(35, 15, 24)
+	barBg.BorderSizePixel = 0
+	barBg.Parent = bb
+	Instance.new("UICorner", barBg).CornerRadius = UDim.new(1, 0)
+
+	local barFill = Instance.new("Frame")
+	barFill.Size = UDim2.new(1, 0, 1, 0)
+	barFill.BackgroundColor3 = Color3.fromRGB(80, 235, 120)
+	barFill.BorderSizePixel = 0
+	barFill.Parent = barBg
+	Instance.new("UICorner", barFill).CornerRadius = UDim.new(1, 0)
+
+	ESP_Objects[plr] = {
+		Highlight = hl,
+		Billboard = bb,
+		InfoLabel = infoLabel,
+		HpLabel = hpLabel,
+		BarFill = barFill,
+	}
+end
+
+RunService.RenderStepped:Connect(function()
+	if not ESP_Config.Enabled then
+		for plr in pairs(ESP_Objects) do
+			clearESP(plr)
+		end
+		return
+	end
+
+	local myChar = LocalPlayer.Character
+	local myHrp = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			local char = plr.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+			if char and hrp and hum and hum.Health > 0 and isEnemy(plr) then
+				local dist = myHrp and math.floor((myHrp.Position - hrp.Position).Magnitude) or 0
+				if dist <= ESP_Config.MaxDistance then
+					local data = ESP_Objects[plr]
+					if not data or not data.Highlight or data.Highlight.Parent ~= char then
+						createESP(plr)
+						data = ESP_Objects[plr]
+					end
+
+					if data then
+						local hp = math.floor(hum.Health)
+						local maxHp = math.max(1, math.floor(hum.MaxHealth))
+						local ratio = math.clamp(hum.Health / maxHp, 0, 1)
+
+						data.InfoLabel.Text = string.format("%s [%dm]", plr.DisplayName, dist)
+						data.HpLabel.Text = string.format("HP: %d/%d", hp, maxHp)
+						data.BarFill.Size = UDim2.new(ratio, 0, 1, 0)
+
+						-- Đổi màu thanh máu theo % HP
+						if ratio > 0.6 then
+							data.BarFill.BackgroundColor3 = Color3.fromRGB(80, 235, 120)
+						elseif ratio > 0.25 then
+							data.BarFill.BackgroundColor3 = Color3.fromRGB(255, 195, 65)
+						else
+							data.BarFill.BackgroundColor3 = Color3.fromRGB(255, 65, 95)
+						end
+					end
+				else
+					clearESP(plr)
+				end
+			else
+				clearESP(plr)
+			end
+		end
+	end
+end)
+
+Players.PlayerRemoving:Connect(clearESP)
+
+-- Gắn vào tab ESP trong menu
+addToggle("ESP", "ESP Địch (Máu + Khoảng cách)", function(v)
+	ESP_Config.Enabled = v
+	if not v then
+		for plr in pairs(ESP_Objects) do
+			clearESP(plr)
+		end
+	end
+end)
