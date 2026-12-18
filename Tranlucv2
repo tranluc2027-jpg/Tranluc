@@ -1,0 +1,136 @@
+-- ==========================================
+-- BIẾN CẤU HÌNH (FLAGS)
+-- ==========================================
+local Config = {
+	AutoAttack = false,
+	BringMob = false,
+	RangeAttack = false,
+	BringDistance = 350, -- Bán kính gom quái (studs)
+	AttackRange = 60,    -- Tầm đánh xa (studs)
+	AttackDelay = 0.08,  -- Tốc độ đánh
+}
+
+-- ==========================================
+-- HÀM HỖ TRỢ TÌM QUÁI & ĐÁNH
+-- ==========================================
+local function getCharacter()
+	return player.Character or player.CharacterAdded:Wait()
+end
+
+local function getEnemies()
+	local enemiesFolder = workspace:FindFirstChild("Enemies")
+	if enemiesFolder then
+		return enemiesFolder:GetChildren()
+	end
+	return {}
+end
+
+local function getNearestEnemy(maxDist)
+	local char = getCharacter()
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if not hrp then return nil end
+
+	local nearest, shortest = nil, maxDist or math.huge
+	for _, mob in ipairs(getEnemies()) do
+		local mHrp = mob:FindFirstChild("HumanoidRootPart")
+		local mHum = mob:FindFirstChildOfClass("Humanoid")
+		if mHrp and mHum and mHum.Health > 0 then
+			local dist = (hrp.Position - mHrp.Position).Magnitude
+			if dist < shortest then
+				shortest = dist
+				nearest = mob
+			end
+		end
+	end
+	return nearest
+end
+
+-- ==========================================
+-- VÒNG LẶP 1: TỰ ĐỘNG ĐÁNH & ĐÁNH XA
+-- ==========================================
+task.spawn(function()
+	local VirtualUser = game:GetService("VirtualUser")
+	while task.wait(Config.AttackDelay) do
+		if Config.AutoAttack or Config.RangeAttack then
+			local char = getCharacter()
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local target = getNearestEnemy(Config.RangeAttack and Config.AttackRange or 25)
+				if target then
+					-- Nếu bật Đánh xa: mở rộng hitbox của quái để đánh trúng từ xa
+					if Config.RangeAttack then
+						local tHrp = target:FindFirstChild("HumanoidRootPart")
+						if tHrp then
+							tHrp.Size = Vector3.new(Config.AttackRange, Config.AttackRange, Config.AttackRange)
+							tHrp.Transparency = 1
+							tHrp.CanCollide = false
+						end
+					end
+
+					-- Tự động click đánh (dùng công cụ đang cầm trên tay)
+					local tool = char:FindFirstChildOfClass("Tool")
+					if tool then
+						tool:Activate()
+					else
+						VirtualUser:CaptureController()
+						VirtualUser:Button1Down(Vector2.new(0, 0))
+						task.wait(0.02)
+						VirtualUser:Button1Up(Vector2.new(0, 0))
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- VÒNG LẶP 2: GOM QUÁI (BRING MOB)
+-- ==========================================
+task.spawn(function()
+	while task.wait(0.1) do
+		if Config.BringMob then
+			local char = getCharacter()
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				local target = getNearestEnemy(Config.BringDistance)
+				if target and target:FindFirstChild("HumanoidRootPart") then
+					local anchorPos = target.HumanoidRootPart.CFrame
+					for _, mob in ipairs(getEnemies()) do
+						local mHrp = mob:FindFirstChild("HumanoidRootPart")
+						local mHum = mob:FindFirstChildOfClass("Humanoid")
+						if mHrp and mHum and mHum.Health > 0 then
+							local dist = (hrp.Position - mHrp.Position).Magnitude
+							if dist <= Config.BringDistance then
+								mHrp.CFrame = anchorPos
+								mHrp.CanCollide = false
+								mHum.WalkSpeed = 0
+								mHum.JumpPower = 0
+								if mob:FindFirstChild("Head") then
+									mob.Head.CanCollide = false
+								end
+								if sethiddenproperty then
+									pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- ==========================================
+-- THÊM CÔNG TẮC VÀO TAB "TỰ ĐỘNG CÀY" & "CHIẾN ĐẤU"
+-- ==========================================
+addToggle("Tự động cày", "Tự động đánh (Fast Attack)", function(v)
+	Config.AutoAttack = v
+end)
+
+addToggle("Tự động cày", "Gom quái đánh xa (Bring Mob)", function(v)
+	Config.BringMob = v
+end)
+
+addToggle("Chiến đấu", "Đánh xa (Mở rộng Hitbox)", function(v)
+	Config.RangeAttack = v
+end)
